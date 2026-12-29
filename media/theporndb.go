@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"path"
 	"regexp"
 	"strconv"
@@ -80,12 +79,12 @@ func (j *JAV) Enrich(ctx context.Context, f *store.File, m *Meta) (err error) {
 		}
 		scene = &detail.Data
 	} else {
-		page, err := j.Client.SearchJAV(ctx, url.Values{"q": {code}, "per_page": {"50"}})
+		candidates, err := j.Client.SearchJAVCandidates(ctx, code)
 		if err != nil {
 			return javError(err)
 		}
 		var same []theporndb.SceneResource
-		for _, candidate := range page.Data {
+		for _, candidate := range candidates {
 			sku := ""
 			if candidate.SKU != nil {
 				sku = *candidate.SKU

@@ -32,8 +32,17 @@ func TestProviderCandidatesAndSharedDirectoryMatch(t *testing.T) {
 	catalog := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/jav":
-			if r.URL.Query().Get("q") == "manual" {
-				w.Write([]byte(`{"data":[{"id":"manual","title":"Manual"}]}`))
+			q := r.URL.Query()
+			if q.Get("per_page") != "25" {
+				http.Error(w, `{"message":"invalid page size"}`, http.StatusUnprocessableEntity)
+				return
+			}
+			if q.Get("q") == "manual" {
+				if q.Get("page") == "2" {
+					w.Write([]byte(`{"data":[{"id":"manual","title":"Manual"}]}`))
+				} else {
+					w.Write([]byte(`{"data":[{"id":"first","title":"First"}],"meta":{"last_page":2}}`))
+				}
 			} else {
 				w.Write([]byte(`{"data":[{"id":"auto","title":"CAWD-549 Automatic"}]}`))
 			}
@@ -105,7 +114,7 @@ func TestProviderCandidatesAndSharedDirectoryMatch(t *testing.T) {
 	}
 	w := request("GET", folder.ID, "?provider=theporndb&type=jav&q=manual", "")
 	var candidates struct{ Items []Candidate }
-	if err := json.Unmarshal(w.Body.Bytes(), &candidates); w.Code != 200 || err != nil || len(candidates.Items) != 1 || candidates.Items[0].Match.Provider != "theporndb" {
+	if err := json.Unmarshal(w.Body.Bytes(), &candidates); w.Code != 200 || err != nil || len(candidates.Items) != 2 || candidates.Items[0].Match.ID != "first" || candidates.Items[1].Match.ID != "manual" || candidates.Items[1].Match.Provider != "theporndb" {
 		t.Fatalf("candidates: %d %s", w.Code, w.Body)
 	}
 	// Without a query, the search starts from the code parsed from the name.

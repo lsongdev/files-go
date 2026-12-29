@@ -10,7 +10,6 @@ import (
 	"log"
 	"mime"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -470,12 +469,12 @@ func (s *Server) candidates(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 400, "invalid ThePornDB type")
 			return
 		}
-		found, err := s.tpdb.SearchJAV(r.Context(), url.Values{"q": {query}, "per_page": {"50"}})
+		found, err := s.tpdb.SearchJAVCandidates(r.Context(), query)
 		if err != nil {
 			writeError(w, 502, err.Error())
 			return
 		}
-		for _, it := range found.Data {
+		for _, it := range found {
 			poster := ""
 			if it.Poster != nil {
 				poster = *it.Poster

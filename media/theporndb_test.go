@@ -20,20 +20,38 @@ func TestJAVCode(t *testing.T) {
 }
 func TestJAVMatching(t *testing.T) {
 	for _, tc := range []struct {
-		name, results, review string
-		matched               bool
+		name, results, secondPage, review string
+		matched                           bool
 	}{
-		{"exact", `[{"id":"yes","title":"CAWD-549 - title"},{"id":"near","title":"CAWD-545 - title"}]`, "", true},
-		{"near", `[{"id":"near","title":"CAWD-545 - title"}]`, "unmatched", false},
-		{"ambiguous", `[{"id":"one","title":"CAWD-549 - title"},{"id":"two","title":"CAWD-549 - other"}]`, "ambiguous", false},
+		{"exact", `[{"id":"yes","title":"CAWD-549 - title"},{"id":"near","title":"CAWD-545 - title"}]`, "", "", true},
+		{"near", `[{"id":"near","title":"CAWD-545 - title"}]`, "", "unmatched", false},
+		{"ambiguous", `[{"id":"one","title":"CAWD-549 - title"}]`, `[{"id":"two","title":"CAWD-549 - other"}]`, "ambiguous", false},
+		{"exact on page two", `[{"id":"near","title":"CAWD-545 - title"}]`, `[{"id":"yes","title":"CAWD-549 - title"}]`, "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/jav" {
-					if r.URL.Query().Get("q") != "CAWD-549" {
-						t.Error("wrong code")
+					q := r.URL.Query()
+					if q.Get("q") != "CAWD-549" || q.Get("per_page") != "25" {
+						http.Error(w, `{"message":"invalid search query"}`, http.StatusUnprocessableEntity)
+						return
 					}
-					w.Write([]byte(`{"data":` + tc.results + `}`))
+					switch q.Get("page") {
+					case "":
+						if tc.secondPage != "" {
+							w.Write([]byte(`{"data":` + tc.results + `,"meta":{"last_page":3}}`))
+						} else {
+							w.Write([]byte(`{"data":` + tc.results + `}`))
+						}
+					case "2":
+						if tc.secondPage == "" {
+							t.Error("requested a second page without pagination metadata")
+						}
+						w.Write([]byte(`{"data":` + tc.secondPage + `,"meta":{"last_page":3}}`))
+					default:
+						t.Errorf("unexpected page: %s", q.Get("page"))
+						http.NotFound(w, r)
+					}
 					return
 				}
 				if r.URL.Path != "/jav/yes" {
